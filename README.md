@@ -1,6 +1,148 @@
 # 🍕 Pizza Sales Analysis & KPI Dashboard
 
-An end-to-end data analysis and visualization project designed to monitor, analyze, and optimize pizza sales performance. This repository includes Python-based data analysis (Jupyter Notebook), SQL scripts for query-level data extraction, and an interactive Power BI dashboard for visual reporting.
+An end-to-end data analysis, query engineering, and visualization project designed to monitor, analyze, and optimize pizza sales performance. This repository details Python-based data cleaning and exploratory analysis (Jupyter Notebook), backend SQL query validation, and an interactive Power BI dashboard for visual reporting.
+
+---
+
+## 🎯 Business Problem & Solutions Gathered
+
+### The Business Problem
+A pizza restaurant franchise accumulates large volumes of transactional sales logs (~48,620 transactions annually). However, without structuring, cleaning, and visualizing this data, the management struggles to:
+1.  **Monitor Core Performance:** Instantly know key metrics like Total Revenue, Average Order Value, and Sales Volume.
+2.  **Optimize Operations:** Schedule staffing and prep inventories efficiently according to peak ordering days and seasonal fluctuations.
+3.  **Refine the Menu:** Identify which pizzas are driving sales, which sizes/categories customers prefer, and which underperforming items need modification or removal.
+
+### The Solutions Gathered
+*   **Operational Staffing Strategy:** Visualized daily sales show that order volume peaks heavily on **Friday and Saturday evenings**. The recommendation is to optimize staff shifts and kitchen preparedness on these days to decrease service times.
+*   **Seasonal Inventory Planning:** Monthly trend analysis revealed peaks in **July and January**. Supplying ingredients and scheduling marketing promotions should align with these seasonal high points.
+*   **Product & Menu Strategy:**
+    *   **Promotion Focus:** *The Thai Chicken Pizza* (top revenue driver at ~$43K) and *The Classic Deluxe Pizza* (top order count driver at ~2.3K orders) should be featured prominently in marketing campaigns.
+    *   **Menu Rationalization:** *The Brie Carre Pizza* is the worst-performing pizza across all metrics (revenue, quantity, and order count) and should be retired or restructured with a new recipe.
+*   **Ingredient Optimization:** Text parsing in Python identified **Garlic** (27,422 counts) and **Tomatoes** (26,601 counts) as the most frequently consumed ingredients, indicating they are critical supply-chain items that require strict inventory control.
+
+---
+
+## 🐍 Python Data Wrangling & Exploratory Analysis
+
+The exploratory phase of the project was conducted in Python (`Pizza_Sales_Analysis.ipynb`) to clean the dataset, analyze data distributions, and execute text-level parsing of ingredients.
+
+### Data Wrangling Process:
+1.  **Exploration & Profiling:** Inspected dataset structures, checked for missing values, and validated column data types across the **48,620 rows** and **12 columns**.
+2.  **Date/Time Processing:** Parsed date strings to standardized datetime formats to extract day names and month names for trend analyses.
+3.  **Granular Ingredient Exploding:** The raw dataset stored ingredients as comma-separated text (e.g., `"Sliced Ham, Pineapple, Mozzarella Cheese"`). To identify the most popular ingredients, we split the text, exploded the lists into separate rows, trimmed leading whitespaces, and performed count aggregation:
+    ```python
+    ingredient_counts = (
+        df['pizza_ingredients']
+        .str.split(',')
+        .explode()
+        .str.strip()
+        .value_counts()
+        .reset_index()
+        .rename(columns={'index':'ingredients', 'pizza_ingredients':'counts'})
+    )
+    ```
+
+### Visualizations Generated in Python:
+*   Bar charts representing order volumes across days of the week.
+*   Line graphs mapping monthly sales fluctuations.
+*   Pie/Donut charts demonstrating category-wise and size-wise distribution.
+*   Bar plots ranking individual ingredient frequencies.
+
+---
+
+## 🗄️ SQL Query Development & Database Validation
+
+SQL queries (`SQL Queries For Pizza Sales.docx`) were engineered to extract key transactional metrics directly from the database and perform data validation against the Python script and Power BI dashboards.
+
+### 1. Key Performance Indicators (KPIs)
+*   **Total Revenue:**
+    ```sql
+    SELECT SUM(total_price) AS Total_Revenue 
+    FROM pizza_sales;
+    ```
+*   **Average Order Value (AOV):**
+    ```sql
+    SELECT SUM(total_price) / COUNT(DISTINCT order_id) AS Avg_order_value 
+    FROM pizza_sales;
+    ```
+*   **Total Pizzas Sold:**
+    ```sql
+    SELECT SUM(quantity) AS Total_Pizza_Sold 
+    FROM pizza_sales;
+    ```
+*   **Total Orders:**
+    ```sql
+    SELECT COUNT(DISTINCT order_id) AS Total_orders 
+    FROM pizza_sales;
+    ```
+*   **Average Pizzas Per Order:**
+    ```sql
+    SELECT CAST(CAST(SUM(quantity) AS DECIMAL(10,2)) / 
+           CAST(COUNT(DISTINCT order_id) AS DECIMAL(10,2)) AS DECIMAL(10,2)) AS Avg_pizza_per_order 
+    FROM pizza_sales;
+    ```
+
+### 2. Trend & Distribution Queries
+*   **Daily Trends (Total Orders):**
+    ```sql
+    SELECT DATENAME(DW, order_date) AS order_day, COUNT(DISTINCT order_id) AS total_orders 
+    FROM pizza_sales
+    GROUP BY DATENAME(DW, order_date)
+    ORDER BY total_orders DESC;
+    ```
+*   **Monthly Trends (Total Orders):**
+    ```sql
+    SELECT DATENAME(MONTH, order_date) AS Month_Name, COUNT(DISTINCT order_id) AS total_orders 
+    FROM pizza_sales
+    GROUP BY DATENAME(MONTH, order_date)
+    ORDER BY total_orders DESC;
+    ```
+*   **Percentage of Sales by Pizza Category:**
+    ```sql
+    SELECT pizza_category, SUM(total_price) AS category_sales,
+           (SUM(total_price) * 100.0) / (SELECT SUM(total_price) FROM pizza_sales) AS percentage_of_total_sales
+    FROM pizza_sales
+    GROUP BY pizza_category
+    ORDER BY category_sales DESC;
+    ```
+*   **Percentage of Sales by Pizza Size:**
+    ```sql
+    SELECT pizza_size, CAST(SUM(total_price) AS DECIMAL(10,2)) AS total_sales,
+           CAST(SUM(total_price) * 100 / (SELECT SUM(total_price) FROM pizza_sales) AS DECIMAL(10,2)) AS percentage_of_sales
+    FROM pizza_sales
+    GROUP BY pizza_size
+    ORDER BY percentage_of_sales DESC;
+    ```
+
+### 3. Product Performance Queries (TOP 5 & BOTTOM 5)
+*   **Top 5 Pizzas by Revenue:**
+    ```sql
+    SELECT TOP 5 pizza_name, SUM(total_price) AS total_revenue 
+    FROM pizza_sales 
+    GROUP BY pizza_name
+    ORDER BY total_revenue DESC;
+    ```
+*   **Bottom 5 Pizzas by Revenue:**
+    ```sql
+    SELECT TOP 5 pizza_name, SUM(total_price) AS total_revenue 
+    FROM pizza_sales 
+    GROUP BY pizza_name
+    ORDER BY total_revenue ASC;
+    ```
+*   **Top 5 Pizzas by Quantity Sold:**
+    ```sql
+    SELECT TOP 5 pizza_name, SUM(quantity) AS total_quantity 
+    FROM pizza_sales 
+    GROUP BY pizza_name
+    ORDER BY total_quantity DESC;
+    ```
+*   **Top 5 Pizzas by Total Orders:**
+    ```sql
+    SELECT TOP 5 pizza_name, COUNT(DISTINCT order_id) AS total_orders 
+    FROM pizza_sales 
+    GROUP BY pizza_name
+    ORDER BY total_orders DESC;
+    ```
 
 ---
 
